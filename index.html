@@ -1,0 +1,1489 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Интерактивный алгоритм ведения пациента</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root, [data-theme="light"] {
+      --bg: #f4efe6;
+      --surface: #faf7f1;
+      --surface-2: #f1e7d8;
+      --paper: #fbf8f2;
+      --line: #d8c8b5;
+      --line-strong: #b79874;
+      --text: #31251b;
+      --muted: #776658;
+      --accent: #8b5e3c;
+      --accent-soft: #e8dac7;
+      --red: #a84d40;
+      --blue: #44627e;
+      --green: #577657;
+      --gold: #ae8742;
+      --shadow: 0 10px 30px rgba(72, 49, 29, 0.08);
+      --radius: 18px;
+      --radius-sm: 12px;
+      --font-display: 'Cormorant Garamond', serif;
+      --font-body: 'Manrope', sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #1f1a17;
+      --surface: #2a2420;
+      --surface-2: #342d28;
+      --paper: #2f2823;
+      --line: #5b4d41;
+      --line-strong: #9f7f5b;
+      --text: #ede3d8;
+      --muted: #beae9f;
+      --accent: #d0aa7f;
+      --accent-soft: #43372e;
+      --red: #d98a7d;
+      --blue: #8fb0cb;
+      --green: #94bc94;
+      --gold: #d4b26f;
+      --shadow: 0 12px 34px rgba(0,0,0,0.28);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-body);
+      background:
+        radial-gradient(circle at top left, rgba(164,128,90,.07), transparent 22%),
+        radial-gradient(circle at top right, rgba(123,100,70,.06), transparent 18%),
+        linear-gradient(180deg, rgba(255,255,255,.28), transparent 30%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .page {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 18px 72px;
+      position: relative;
+    }
+
+    .paper {
+      position: relative;
+      background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,.08)), var(--paper);
+      border: 1px solid rgba(140, 111, 76, 0.22);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    .paper::before,
+    .paper::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .paper::before {
+      background:
+        radial-gradient(circle at 8% 12%, rgba(139,94,60,.08), transparent 10%),
+        radial-gradient(circle at 92% 22%, rgba(139,94,60,.08), transparent 12%),
+        radial-gradient(circle at 10% 84%, rgba(139,94,60,.07), transparent 12%),
+        radial-gradient(circle at 88% 88%, rgba(139,94,60,.06), transparent 10%);
+      opacity: .9;
+      z-index: -2;
+    }
+
+    .paper::after {
+      background-image:
+        linear-gradient(transparent 96%, rgba(123,95,66,.03) 100%),
+        linear-gradient(90deg, transparent 96%, rgba(123,95,66,.03) 100%);
+      background-size: 100% 20px, 20px 100%;
+      opacity: .08;
+      z-index: -1;
+    }
+
+    .ornament {
+      position: absolute;
+      color: rgba(126, 93, 58, 0.35);
+      pointer-events: none;
+      user-select: none;
+      line-height: 1;
+    }
+    .ornament svg { display: block; }
+    .ornament.left-top { left: 10px; top: 20px; }
+    .ornament.right-top { right: 8px; top: 24px; }
+    .ornament.left-mid { left: 8px; top: 43%; }
+    .ornament.right-mid { right: 6px; top: 51%; }
+    .ornament.left-bot { left: 16px; bottom: 24px; }
+    .ornament.right-bot { right: 16px; bottom: 18px; }
+
+    header {
+      padding: 54px 78px 22px;
+      border-bottom: 1px solid rgba(140, 111, 76, 0.18);
+      position: relative;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .logo-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-mark {
+      width: 44px;
+      height: 44px;
+      color: var(--accent);
+      flex: 0 0 auto;
+      animation: logoFloat 6s ease-in-out infinite;
+      transform-origin: center;
+    }
+
+    @keyframes logoFloat {
+      0%,100% { transform: translateY(0); opacity: .95; }
+      50% { transform: translateY(-3px); opacity: 1; }
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.2rem, 4vw, 4rem);
+      line-height: .96;
+      letter-spacing: .01em;
+      margin: 0;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin-top: 12px;
+      font-size: 1rem;
+      color: var(--muted);
+      max-width: 58ch;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button, .chip {
+      font: inherit;
+      border: 1px solid rgba(129, 97, 63, .22);
+      border-radius: 999px;
+      background: rgba(255,255,255,.45);
+      color: var(--text);
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: background .2s ease, box-shadow .2s ease, transform .15s ease;
+    }
+    button:hover {
+      background: var(--accent-soft);
+      box-shadow: 0 6px 14px rgba(75,58,42,.1);
+      transform: translateY(-1px);
+    }
+    button:active {
+      transform: translateY(0);
+      box-shadow: 0 2px 6px rgba(75,58,42,.08);
+    }
+    button:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.4fr .8fr;
+      gap: 18px;
+      margin-top: 26px;
+    }
+
+    .hero-card, .legend-card {
+      background: rgba(255,255,255,.48);
+      border: 1px solid rgba(129, 97, 63, .18);
+      border-radius: 20px;
+      padding: 18px;
+      backdrop-filter: blur(3px);
+    }
+    .hero-card p, .legend-card p { margin: 0; color: var(--muted); }
+    .hero-card strong { color: var(--text); }
+
+    .legend-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: .92rem;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      flex: 0 0 auto;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+    }
+
+    main {
+      padding: 30px 78px 42px;
+    }
+
+    .flow-note {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: .92rem;
+      margin: 0 0 24px;
+      text-align: center;
+    }
+    .flow-note::before,
+    .flow-note::after {
+      content: "";
+      height: 1px;
+      flex: 1;
+      background: linear-gradient(90deg, transparent, rgba(129,97,63,.28), transparent);
+    }
+
+    .steps {
+      display: grid;
+      gap: 18px;
+    }
+
+    .step {
+      opacity: 0;
+      transform: translateY(10px);
+      animation: fadeIn .55s ease forwards;
+    }
+    .step:nth-child(1) { animation-delay: .05s; }
+    .step:nth-child(2) { animation-delay: .1s; }
+    .step:nth-child(3) { animation-delay: .15s; }
+    .step:nth-child(4) { animation-delay: .2s; }
+    .step:nth-child(5) { animation-delay: .25s; }
+    .step:nth-child(6) { animation-delay: .3s; }
+    .step:nth-child(7) { animation-delay: .35s; }
+    .step:nth-child(8) { animation-delay: .4s; }
+    .step:nth-child(9) { animation-delay: .45s; }
+    .step:nth-child(10) { animation-delay: .5s; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    details.step {
+      background: linear-gradient(180deg, rgba(255,255,255,.56), rgba(255,255,255,.34));
+      border: 1px solid rgba(129, 97, 63, .18);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(75,58,42,.04);
+      transition: box-shadow .25s ease, border-color .25s ease, transform .18s ease;
+    }
+    details[open].step {
+      box-shadow: 0 16px 34px rgba(75,58,42,.08);
+      border-color: rgba(139,94,60,.28);
+      transform: translateY(-1px);
+    }
+
+    summary {
+      list-style: none;
+      cursor: pointer;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 16px;
+      align-items: center;
+      padding: 18px 20px;
+    }
+    summary::-webkit-details-marker { display: none; }
+
+    .step-index {
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      color: #fff;
+      font-size: 1rem;
+      box-shadow: inset 0 -3px 8px rgba(0,0,0,.12);
+    }
+    .red { background: var(--red); }
+    .blue { background: var(--blue); }
+    .green { background: var(--green); }
+    .gold { background: var(--gold); }
+    .brown { background: var(--accent); }
+
+    .step-head h2 {
+      margin: 0 0 4px;
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+    .step-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: .94rem;
+    }
+
+    .toggle {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(129, 97, 63, .18);
+      color: var(--accent);
+      background: rgba(255,255,255,.4);
+      transition: transform .28s ease;
+      font-size: 1.2rem;
+    }
+    details[open] .toggle { transform: rotate(45deg); }
+
+    .step-body {
+      padding: 0 20px 20px 20px;
+      display: grid;
+      gap: 16px;
+      animation: reveal .28s ease;
+    }
+    @keyframes reveal {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .grid-2, .grid-3, .grid-4 {
+      display: grid;
+      gap: 14px;
+    }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+
+    .card {
+      background: rgba(255,255,255,.5);
+      border: 1px solid rgba(129, 97, 63, .14);
+      border-radius: 18px;
+      padding: 14px;
+      min-height: 100%;
+    }
+    .card h3, .card h4 {
+      margin: 0 0 8px;
+      font-size: .98rem;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+
+    .mini-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      color: var(--text);
+      font-size: .92rem;
+      display: grid;
+      gap: 6px;
+    }
+
+    .branch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0,1fr));
+      gap: 12px;
+    }
+
+    .decision-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .decision-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(129, 97, 63, .18);
+      background: rgba(255,255,255,.56);
+      color: var(--text);
+      font-size: .9rem;
+      cursor: pointer;
+      transition: background .2s ease, transform .12s ease, box-shadow .2s ease;
+    }
+    .decision-pill:hover {
+      box-shadow: 0 4px 10px rgba(75,58,42,.08);
+      transform: translateY(-1px);
+    }
+    .decision-pill.yes { background: color-mix(in srgb, var(--green) 12%, white); }
+    .decision-pill.no { background: color-mix(in srgb, var(--red) 10%, white); }
+
+    .decision-output {
+      display: none;
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(129,97,63,.14);
+      background: rgba(255,255,255,.48);
+      color: var(--muted);
+      font-size: .93rem;
+    }
+    .decision-output.active {
+      display: block;
+      animation: reveal .24s ease;
+    }
+
+    .contour-panels {
+      display: grid;
+      gap: 16px;
+    }
+
+    .contour-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .contour-tab {
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(129,97,63,.18);
+      background: rgba(255,255,255,.5);
+      color: var(--text);
+      cursor: pointer;
+      font-size: .92rem;
+      transition: background .2s ease, box-shadow .2s ease, transform .15s ease;
+    }
+    .contour-tab:hover {
+      box-shadow: 0 4px 10px rgba(75,58,42,.08);
+      transform: translateY(-1px);
+    }
+    .contour-tab.active {
+      background: var(--accent-soft);
+      border-color: rgba(139,94,60,.3);
+      box-shadow: inset 0 0 0 1px rgba(139,94,60,.08);
+    }
+
+    .contour-panel { display: none; }
+    .contour-panel.active {
+      display: grid;
+      gap: 14px;
+      animation: reveal .28s ease;
+    }
+
+    .branch {
+      position: relative;
+      border-radius: 18px;
+      border: 1px solid rgba(129, 97, 63, .18);
+      background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.35));
+      padding: 14px;
+      overflow: hidden;
+    }
+    .branch::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 4px;
+      background: var(--branch-color, var(--accent));
+    }
+    .branch h4 { margin: 0 0 8px; font-size: .98rem; }
+    .branch p { margin: 0; color: var(--muted); font-size: .9rem; }
+
+    .pathway {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pathbox {
+      flex: 1 1 150px;
+      min-width: 140px;
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(255,255,255,.54);
+      border: 1px solid rgba(129,97,63,.16);
+      position: relative;
+    }
+    .pathbox strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: .94rem;
+    }
+
+    .arrow {
+      align-self: center;
+      color: var(--accent);
+      font-size: 1.4rem;
+      opacity: .7;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { transform: translateX(0); opacity: .45; }
+      50% { transform: translateX(5px); opacity: .9; }
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 18px;
+      border: 1px solid rgba(129,97,63,.14);
+      background: rgba(255,255,255,.46);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 650px;
+      font-size: .93rem;
+    }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(129,97,63,.1);
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      font-size: .8rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      background: rgba(139,94,60,.06);
+    }
+
+    .principles {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0,1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .principle {
+      padding: 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(129,97,63,.14);
+      background: rgba(255,255,255,.42);
+      text-align: center;
+    }
+    .principle .icon {
+      font-size: 1.6rem;
+      margin-bottom: 8px;
+      color: var(--accent);
+    }
+
+    .tip-strip {
+      margin-top: 24px;
+      border-radius: 20px;
+      border: 1px dashed rgba(129,97,63,.25);
+      padding: 16px;
+      background: rgba(255,255,255,.32);
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+    }
+    .tip-strip strong { color: var(--text); }
+
+    .footer {
+      margin-top: 26px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--text);
+      font-size: .86rem;
+      margin-top: 8px;
+    }
+
+    .inline-icon {
+      width: 18px;
+      height: 18px;
+      vertical-align: middle;
+      color: var(--accent);
+    }
+
+    .hidden-all .step:not(.important) .step-body { display: none; }
+    .hidden-all .step:not(.important)[open] .step-body { display: grid; }
+
+    .section-caption {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      color: var(--muted);
+      margin: 4px 0 10px;
+    }
+
+    @media (max-width: 900px) {
+      header, main {
+        padding-left: 24px;
+        padding-right: 24px;
+      }
+      .hero-grid,
+      .grid-2,
+      .grid-3,
+      .grid-4,
+      .branch-grid,
+      .principles {
+        grid-template-columns: 1fr;
+      }
+      .legend-list { grid-template-columns: 1fr; }
+      summary { grid-template-columns: auto 1fr auto; }
+      .ornament { opacity: .4; transform: scale(.78); }
+      table { min-width: 520px; }
+    }
+
+    @media (max-width: 640px) {
+      .page { padding: 10px 8px 36px; }
+      header { padding-top: 30px; }
+      .hero-grid { margin-top: 18px; }
+      h1 { font-size: 2.2rem; }
+      .pathway { flex-direction: column; }
+      .arrow { transform: rotate(90deg); }
+      .footer { font-size: .84rem; }
+      table { min-width: 460px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="paper" id="sheet">
+      <div class="ornament left-top" aria-hidden="true">
+        <!-- орнамент верх-лево -->
+        <svg width="84" height="160" viewBox="0 0 84 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M38 6C28 18 22 34 24 48C26 65 38 72 41 86C44 100 37 114 28 126" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M47 10C60 20 66 34 62 50C58 65 46 72 45 84C44 96 52 109 59 121" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M20 55C28 50 36 48 47 49C56 49 63 51 71 55" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M22 78C29 73 37 71 47 72C56 72 63 74 69 78" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M25 102C32 98 39 96 47 96C55 96 61 98 66 102" stroke="currentColor" stroke-width="1.2"/>
+          <circle cx="43" cy="25" r="3" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="ornament right-top" aria-hidden="true">
+        <!-- орнамент верх-право -->
+        <svg width="110" height="110" viewBox="0 0 110 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="55" cy="55" r="7" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M55 8V39M55 71V102M8 55H39M71 55H102" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M22 22L41 41M69 69L88 88M88 22L69 41M41 69L22 88" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M55 17C61 27 62 35 55 44C48 35 49 27 55 17Z" stroke="currentColor" stroke-width="1.1"/>
+        </svg>
+      </div>
+      <div class="ornament left-mid" aria-hidden="true">
+        <!-- дыхательная спираль -->
+        <svg width="88" height="140" viewBox="0 0 88 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M44 12C54 20 60 28 60 40C60 54 47 58 37 65C27 72 21 80 21 91C21 103 30 110 44 117" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M44 12C34 20 28 28 28 40C28 54 41 58 51 65C61 72 67 80 67 91C67 103 58 110 44 117" stroke="currentColor" stroke-width="1.4"/>
+          <circle cx="44" cy="40" r="12" stroke="currentColor" stroke-width="1.1"/>
+          <circle cx="44" cy="40" r="5" stroke="currentColor" stroke-width="1.1"/>
+        </svg>
+      </div>
+      <div class="ornament right-mid" aria-hidden="true">
+        <!-- ось тела -->
+        <svg width="70" height="160" viewBox="0 0 70 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M35 18C25 26 19 37 19 52C19 68 28 78 35 91C42 104 51 114 51 128" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M35 18C45 26 51 37 51 52C51 68 42 78 35 91C28 104 19 114 19 128" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M26 132C31 137 35 141 35 148C35 141 39 137 44 132" stroke="currentColor" stroke-width="1.3"/>
+        </svg>
+      </div>
+      <div class="ornament left-bot" aria-hidden="true">
+        <!-- ботаника -->
+        <svg width="86" height="120" viewBox="0 0 86 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M17 95C27 79 39 69 52 61C64 53 69 43 69 29C69 19 63 10 53 8C42 6 32 15 31 27C30 40 42 46 51 51" stroke="currentColor" stroke-width="1.3"/>
+          <path d="M21 102C35 91 50 87 67 89" stroke="currentColor" stroke-width="1.1"/>
+        </svg>
+      </div>
+      <div class="ornament right-bot" aria-hidden="true">
+        <!-- грудная клетка / стопа -->
+        <svg width="80" height="120" viewBox="0 0 80 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M40 12C32 19 28 28 28 39C28 50 34 58 40 65C46 58 52 50 52 39C52 28 48 19 40 12Z" stroke="currentColor" stroke-width="1.3"/>
+          <path d="M40 67V104" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M20 86H60" stroke="currentColor" stroke-width="1.1"/>
+          <path d="M24 102H56" stroke="currentColor" stroke-width="1.1"/>
+        </svg>
+      </div>
+
+      <header>
+        <div class="topbar">
+          <div class="logo-wrap">
+            <svg class="logo-mark" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Логотип алгоритма">
+              <circle cx="32" cy="32" r="29" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M18 39C22 28 28 22 38 19C44 18 49 21 49 27C49 33 44 35 38 35H26C22 35 18 38 18 43C18 48 22 51 28 51C36 51 43 46 47 38" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="23" cy="24" r="2.2" fill="currentColor"/>
+              <circle cx="42" cy="44" r="2.2" fill="currentColor"/>
+            </svg>
+            <div>
+              <h1>Интерактивный алгоритм ведения пациента</h1>
+            </div>
+          </div>
+          <div class="controls">
+            <button type="button" id="expandBtn">Раскрыть все шаги</button>
+            <button type="button" id="collapseBtn">Свернуть до маршрута</button>
+            <button type="button" id="themeBtn" aria-label="Переключить тему">Сменить тему</button>
+          </div>
+        </div>
+        <p class="subtitle">
+          Пошаговая клиническая навигация при подозрении на нейровоспалительный контур: с читаемыми этапами,
+          раскрывающимися блоками, короткими пояснениями и ветвями решения.
+        </p>
+        <div class="hero-grid">
+          <div class="hero-card">
+            <p><strong>Принцип:</strong> не лечить изолированный симптом, а восстанавливать систему, которая его поддерживает:
+              от исключения красных флагов к паттерну, ведущему контуру, базе и только потом углублению.</p>
+          </div>
+          <aside class="legend-card">
+            <p><strong>Логика цветов этапов</strong></p>
+            <div class="legend-list">
+              <div class="legend-item"><span class="dot" style="background: var(--red)"></span>Критическая проверка</div>
+              <div class="legend-item"><span class="dot" style="background: var(--blue)"></span>Диагностическое ветвление</div>
+              <div class="legend-item"><span class="dot" style="background: var(--green)"></span>Коррекция и переоценка</div>
+              <div class="legend-item"><span class="dot" style="background: var(--gold)"></span>Углубление и тактика</div>
+            </div>
+          </aside>
+        </div>
+      </header>
+
+      <main id="content">
+        <section class="steps" id="steps">
+          <p class="flow-note">Маршрут выстроен сверху вниз: каждый шаг раскрывается отдельно, чтобы врач видел только текущий уровень решений.</p>
+
+          <details class="step important" open>
+            <summary>
+              <div class="step-index red">0</div>
+              <div class="step-head">
+                <h2>Красные флаги</h2>
+                <p>Исключаем опасные состояния и ситуации, требующие неотложной маршрутизации.</p>
+              </div>
+              <div class="toggle">+</div>
+            </summary>
+            <div class="step-body">
+              <div class="grid-2">
+                <div class="card">
+                  <h3>Что проверить сразу</h3>
+                  <ul class="mini-list">
+                    <li>Острая неврология, внезапные очаговые симптомы, выраженная слабость.</li>
+                    <li>Острая инфекция, лихорадка, менингеальные признаки, спутанность сознания.</li>
+                    <li>Признаки выраженной декомпенсации, тяжелого системного воспаления или токсического процесса.</li>
+                    <li>Быстро прогрессирующее ухудшение состояния без ясного триггера.</li>
+                  </ul>
+                </div>
+                <div class="card">
+                  <h3>Решение</h3>
+                  <p>При наличии хотя бы одного красного флага алгоритм базовой коррекции приостанавливается и пациент направляется на приоритетную очную диагностику.</p>
+                  <div class="badge">Да → срочная оценка / Нет → шаг 1</div>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="step" open>
+            <summary>
+              <div class="step-index blue">1</div>
+              <div class="step-head">
+                <h2>Есть ли нейровоспалительный паттерн?</h2>
+                <p>Ищем не один симптом, а устойчивое сочетание признаков минимум из двух кластеров.</p>
+              </div>
+              <div class="toggle">+</div>
+            </summary>
+            <div class="step-body">
+              <div class="branch-grid">
+                <article class="branch" style="--branch-color: var(--blue)">
+                  <h4>Когнитивный кластер</h4>
+                  <p>Туман в голове, снижение концентрации, перегрузка от умственной работы, замедленность.</p>
+                </article>
+                <article class="branch" style="--branch-color: var(--green)">
+                  <h4>Нейровегетативный кластер</h4>
+                  <p>Тревожность, неустойчивость ритмов, сенсорная чувствительность, вариабельность состояния.</p>
+                </article>
+                <article class="branch" style="--branch-color: var(--gold)">
+                  <h4>Энергетический кластер</h4>
+                  <p>Усталость, плохое восстановление, непропорциональная реакция на нагрузку, дневные провалы.</p>
+                </article>
+              </div>
+
+              <div class="pathway" aria-label="Последовательность решения по паттерну">
+                <div class="pathbox">
+                  <strong>Есть 2 и более кластера</strong>
+                  <span>Переходим к выбору ведущего контура и не пытаемся исправить всё сразу.</span>
+                </div>
+                <div class="arrow">→</div>
+                <div class="pathbox">
+                  <strong>Нет достаточного паттерна</strong>
+                  <span>Ищем другую доминирующую причину жалоб и уточняем гипотезу.</span>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Решение по шагу 1</h3>
+                <div class="decision-row" data-decision="pattern">
+                  <button class="decision-pill yes" type="button" data-target="pattern-yes">Паттерн подтверждается</button>
+                  <button class="decision-pill no" type="button" data-target="pattern-no">Паттерн неубедителен</button>
+                </div>
+                <div class="decision-output" id="pattern-yes">
+                  Идём дальше: выбираем 1–2 ведущих контура и выстраиваем базовый маршрут без перегрузки вмешательствами.
+                </div>
+                <div class="decision-output" id="pattern-no">
+                  Переключаем внимание на другие ведущие причины жалоб — механические, инфекционные, токсические, гормональные или ситуационные.
+                </div>
+              </div>
+
+              <!-- НОВЫЙ БЛОК: Что может имитировать нейровоспалительный контур -->
+              <div class="card">
+                <h3>Что может имитировать нейровоспалительный контур</h3>
+                <p class="section-caption">Не каждый «туман в голове» и усталость — это нейровоспаление.</p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Состояние</th>
+                        <th>Как отличаем</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Чисто тревожное или депрессивное расстройство</td>
+                        <td>
+                          Жалобы на концентрацию и усталость есть, но ведущие — аффективные симптомы, мысли и поведение;
+                          при работе с психотерапией и фармакотерапией симптомы уходят без сложной соматической коррекции.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>Изолированная хроническая усталость при нарушении сна</td>
+                        <td>
+                          Основной триггер — дефицит сна, сменные графики, ночные срывы;
+                          при выравнивании сна энергия возвращается без сложных протоколов и многоэтапных схем.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>Неформированная механика и декондиционирование</td>
+                        <td>
+                          Преобладают тяжесть, утомляемость и боли при нагрузке, мало когнитивных и выраженных ВНС‑симптомов;
+                          состояние заметно улучшается от работы с осью тела, дыханием и дозированной физической активностью.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>Изолированные дефициты без нейровоспалительного паттерна</td>
+                        <td>
+                          Лабораторные дефициты есть, но нет типичного сочетания когнитивных и нейровегетативных жалоб;
+                          при восполнении дефицитов симптомы уходят без необходимости сложной схемы по контуру.
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p style="margin-top:10px;font-size:.9rem;color:var(--muted);">
+                  Задача — не найти у каждого пациента нейровоспаление, а понять, когда именно оно является ведущим механизмом.
+                </p>
+              </div>
+            </div>
+          </details>
+
+          <details class="step" open>
+            <summary>
+              <div class="step-index brown">2</div>
+              <div class="step-head">
+                <h2>Определяем ведущий контур</h2>
+                <p>Выбираем 1–2 ключевых звена, которые сейчас сильнее всего удерживают перегрузку.</p>
+              </div>
+              <div class="toggle">+</div>
+            </summary>
+            <div class="step-body">
+              <div class="grid-3">
+                <div class="card">
+                  <h3>Воспалительный</h3>
+                  <p>Признаки реактивности, системного напряжения, чувствительности, ощущение «внутреннего огня».</p>
+                </div>
+                <div class="card">
+                  <h3>Метаболический</h3>
+                  <p>Колебания энергии, глюкозной устойчивости, питания клеток, истощения резервов.</p>
+                </div>
+                <div class="card">
+                  <h3>Дренажный</h3>
+                  <p>Застой, ощущение перегруженности, медленное восстановление, недостаточный отток.</p>
+                </div>
+                <div class="card">
+                  <h3>Механический</h3>
+                  <p>Постуральный стресс, шейно-грудной блок, ограничение подвижности, дыхательная компрессия.</p>
+                </div>
+                <div class="card">
+                  <h3>Нейровегетативный</h3>
+                  <p>Срыв регуляции, дисбаланс нагрузки и восстановления, реактивность ВНС.</p>
+                </div>
+                <div class="card">
+                  <h3>Токсический</h3>
+                  <p>Перегрузка внешними и внутренними факторами, если клиническая картина это поддерживает.</p>
+                </div>
+              </div>
+
+              <div class="decision-row" data-decision="contour">
+                <button class="decision-pill yes" type="button" data-target="contour-one">Контур выбран</button>
+                <button class="decision-pill no" type="button" data-target="contour-mixed">Картина смешанная</button>
+              </div>
+              <div class="decision-output" id="contour-one">
+                Фиксируем основной контур, допускаем 1 дополнительный и проверяем его на осмотре и первой коррекции.
+              </div>
+              <div class="decision-output" id="contour-mixed">
+                Если всё смешано, выбираем не «всё сразу», а тот контур, который клинически лучше объясняет текущее состояние и удерживает перегрузку.
+              </div>
+
+              <div class="contour-panels">
+                <div class="contour-tabs" role="tablist" aria-label="Выбор ведущего контура">
+                  <button class="contour-tab active" type="button" data-panel="inflam">Воспалительный</button>
+                  <button class="contour-tab" type="button" data-panel="drain">Дренажный</button>
+                  <button class="contour-tab" type="button" data-panel="metabolic">Метаболический</button>
+                  <button class="contour-tab" type="button" data-panel="neuroveg">Нейровегетативный</button>
+                </div>
+
+                <div class="contour-panel active" id="inflam">
+                  <div class="grid-2">
+                    <div class="card">
+                      <h3>Когда думать о воспалительном контуре</h3>
+                      <ul class="mini-list">
+                        <li>Высокая реактивность, сенсорная чувствительность, ощущение общего воспалительного напряжения.</li>
+                        <li>Ухудшение после перегрузки, инфекции, недосыпа, пищевых и стрессовых триггеров.</li>
+                        <li>Сочетание тумана в голове, усталости и раздражённой регуляции.</li>
+                      </ul>
+                    </div>
+                    <div class="card">
+                      <h3>Первый шаг коррекции</h3>
+                      <p>Снижать общий уровень раздражения системы: сон, ритмы, перегрузку стимулов, мягкая противовоспалительная тактика, без избыточного количества вмешательств в один момент.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="contour-panel" id="drain">
+                  <div class="grid-2">
+                    <div class="card">
+                      <h3>Когда ведущий дренажный контур</h3>
+                      <ul class="mini-list">
+                        <li>Ощущение застоя, тяжести, плохого восстановления, утренней заторможенности.</li>
+                        <li>Дыхательная компрессия, грудная ригидность, шейно-грудной блок, слабая экскурсия.</li>
+                        <li>Пациент будто «не может разгрузиться» даже при снижении нагрузки.</li>
+                      </ul>
+                    </div>
+                    <div class="card">
+                      <h3>Первый шаг коррекции</h3>
+                      <p>Работа с дыханием, грудной клеткой, оттоком и механикой шеи; приоритет — улучшить условия для дренажа, а не сразу усиливать нутритивные или лабораторные стратегии.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="contour-panel" id="metabolic">
+                  <div class="grid-2">
+                    <div class="card">
+                      <h3>Когда ведущий метаболический контур</h3>
+                      <ul class="mini-list">
+                        <li>Энергия нестабильна, есть провалы, плохая переносимость интервалов без еды или нагрузки.</li>
+                        <li>Выражена усталость после обычной активности, нарушено восстановление, есть признаки дефицита ресурса.</li>
+                        <li>Симптомы уменьшаются при стабилизации режима и питания.</li>
+                      </ul>
+                    </div>
+                    <div class="card">
+                      <h3>Первый шаг коррекции</h3>
+                      <p>Стабилизировать базовый энергетический режим: ритм питания, гидратацию, переносимость нагрузки, минимизировать колебания и не требовать от пациента высокой адаптации раньше времени.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="contour-panel" id="neuroveg">
+                  <div class="grid-2">
+                    <div class="card">
+                      <h3>Когда ведущий нейровегетативный контур</h3>
+                      <ul class="mini-list">
+                        <li>Быстрые колебания состояния, тревожность, плохая переносимость стимулов и перегрузки.</li>
+                        <li>Срыв ритма, нарушения сна, нестабильность дыхания и тонуса.</li>
+                        <li>Любая нагрузка быстро выводит систему из равновесия.</li>
+                      </ul>
+                    </div>
+                    <div class="card">
+                      <h3>Первый шаг коррекции</h3>
+                      <p>Уменьшить входящий стресс для ВНС: ритмы, предсказуемость дня, снижение стимулов, мягкое дыхание, дозирование контакта с нагрузкой и постепенное расширение адаптационного окна.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- НОВЫЙ БЛОК: Механика как драйвер или фактор -->
+              <div class="card">
+                <h3>Механика: ведущий драйвер или поддерживающий фактор?</h3>
+                <div class="grid-2">
+                  <div>
+                    <p class="section-caption">Подозреваем механику как основной контур, если:</p>
+                    <ul class="mini-list">
+                      <li>жалобы стабильно завязаны на положение тела и характер нагрузки;</li>
+                      <li>есть чёткая связь «конкретная поза или участок тела ↔ конкретный симптом»;</li>
+                      <li>при осмотре выражены ограничения подвижности, ригидность, асимметрии оси;</li>
+                      <li>изменения дыхания и самочувствия заметны уже при работе с грудной клеткой и осью;</li>
+                      <li>мягкая коррекция механики даёт явное облегчение даже без глубоких метаболических вмешательств.</li>
+                    </ul>
+                  </div>
+                  <div>
+                    <p class="section-caption">Скорее поддерживает перегрузку, чем запускает её, когда:</p>
+                    <ul class="mini-list">
+                      <li>на первый план выходят когнитивные, ВНС или системные симптомы;</li>
+                      <li>механические находки есть, но не объясняют всю клиническую картину;</li>
+                      <li>изменения в осанке и дыхании облегчают состояние, но не решают проблему полностью;</li>
+                      <li>выражен вклад стресс‑контура, сна, метаболики или инфекционного слоя.</li>
+                    </ul>
+                  </div>
+                </div>
+                <p style="margin-top:10px;font-size:.9rem;color:var(--muted);">
+                  Механика почти всегда важна, но не всегда первая. Важно понимать, где она ключевой рычаг, а где — окно для облегчения и поддержки.
+                </p>
+              </div>
+            </div>
+          </details>
+
+          <details class="step" open>
+            <summary>
+              <div class="step-index blue">3</div>
+              <div class="step-head">
+                <h2>Осмотр и быстрая верификация</h2>
+                <p>Собираем наблюдаемые признаки, чтобы подтвердить клиническую гипотезу до коррекции.</p>
+              </div>
+              <div class="toggle">+</div>
+            </summary>
+            <div class="step-body">
+              <div class="grid-2">
+                <div class="card">
+                  <h3>Смотреть обязательно</h3>
+                  <ul class="mini-list">
+                    <li>Положение головы и шеи, ось корпуса, ротации и опоры.</li>
+                    <li>Дыхательный паттерн, подвижность грудной клетки, экскурсия ребер.</li>
+                    <li>Походку, перенос веса, устойчивость, скорость утомления.</li>
+                    <li>Общую реактивность, выражение лица, сенсорную перегрузку, качество контакта.</li>
+                  </ul>
+                </div>
+                <div class="card">
+                  <h3>Что считать точкой входа</h3>
+                  <p>Если находка клинически объясняет жалобы и согласуется с паттерном, она становится рабочим входом для первой коррекции. Если нет — продолжаем уточнение, а не форсируем гипотезу.</p>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="step" open>
+            <summary>
+              <div class="step-index brown">4</div>
+              <div class="step-head">
+                <h2>Сбор модели причинной цепочки</h2>
+                <p>Связываем триггер, перегрузку, механизм удержания и текущий симптом в одну логичную цепочку.</p>
+              </div>
+              <div class="toggle">+</div>
+            </summary>
+            <div class="step-body">
+              <div class="pathway">
+                <div class="pathbox">
+                  <strong>Триггер</strong>
+                  <span>стресс, инфекция, перегрузка, недосып, механическая нагрузка</span>
+                </div>
+                <div class="arrow">→</div>
+                <div class="pathbox">
+                  <strong>Механизм</strong>
+                  <span>срыв ритмов, застой, метаболический спад, регуляторная перегрузка</span>
+                </div>
+                <div class="arrow">→</div>
+                <div class="pathbox">
+                  <strong>Активация</strong>
+                  <span>нейровоспалительный фон, сенситизация, снижение адаптации</span>
+                </div>
+                <div class="arrow">→</div>
+                <div class="pathbox">
+                  <strong>Симптом</strong>
+                  <span>туман в голове, тревожность, усталость, плохое восстановление</span>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="card">
+                  <h3>Вопросы для врача</h3>
+                  <ul class="mini-list">
+                    <li>Почему перегрузка возникла именно сейчас?</li>
+                    <li>Что удерживает её сохранение?</li>
+                    <li>Какой ресурс у пациента просел первым?</li>
+                    <li>Какая одна коррекция даст наибольшую ясность в динамике?</li>
+                  </ul>
+                </div>
+                <div class="card">
+                  <h3>Зачем это нужно</h3>
+                  <p>Модель удерживает фокус на причинной цепочке и помогает не распыляться на второстепенные жалобы или случайные лабораторные отклонения.</p>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="step" open>
+            <summary>
+              <div class="step-index green">5</div>
+              <div class="step-head">
+                <h2>Базовая коррекция</h2>
+                <p>Сначала укрепляем опорные системы: ритмы, дыхание, механику, регуляцию и базовый ресурс.</p>
+              </div>
+              <div class="toggle">+</div>
+            </summary>
+            <div class="step-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Звено</th>
+                      <th>Что корректируем</th>
+                      <th>Практическая цель</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Сон и ритмы</td>
+                      <td>Стабильность отхода ко сну, световой режим, вечернее снижение перегрузки</td>
+                      <td>Вернуть предсказуемость восстановления</td>
+                    </tr>
+                    <tr>
+                      <td>Дыхание и отток</td>
+                      <td>Мягкое диафрагмальное дыхание, работа с грудной клеткой, венозно-лимфатическая разгрузка</td>
+                      <td>Снизить застой и улучшить переносимость нагрузки</td>
+                    </tr>
+                    <tr>
+                      <td>Механика</td>
+                      <td>Шея, грудной отдел, опора стопы, паттерн ходьбы, снижение лишнего мышечного удержания</td>
+                      <td>Убрать постоянный механический триггер</td>
+                    </tr>
+                    <tr>
+                      <td>ВНС</td>
+                      <td>Снижение общей реактивности, нормализация ритма дня, дозирование стимулов</td>
+                      <td>Вернуть адаптационный диапазон</td>
+                    </tr>
+                    <tr>
+                      <td>Метаболический ресурс</td>
+                      <td>Питание, гидратация, переносимость интервалов, базовая энергетическая поддержка</td>
+                      <td>Не допускать вторичного провала энергии</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="tip-strip">
+                <strong>Важно:</strong> на этом этапе не начинать с массивного списка анализов и большого набора добавок. Сначала нужна проверяемая клиническая динамика на базовых шагах.
+              </div>
+            </div>
+          </details>
+
+          <details class="step" open>
+            <summary>
+              <div class="step-index green">6</div>
+              <div class="step-head">
+                <h2>Переоценка через 2–4 недели</h2>
+                <p>Смотрим не только жалобы, но и функциональную динамику системы.</p>
+              </div>
+              <div class="toggle">+</div>
+            </summary>
+            <div class="step-body">
+              <div class="grid-3">
+                <div class="card">
+                  <h3>Что считать положительной динамикой</h3>
+                  <ul class="mini-list">
+                    <li>Более ясная голова, выше переносимость когнитивной нагрузки, меньше тумана и утомляемости.</li>
+                    <li>Улучшение качества сна и уменьшение утренней заторможенности.</li>
+                    <li>Снижение реактивности на стресс, шум, сенсорную перегрузку и обычные бытовые стимулы.</li>
+                    <li>Лучшее восстановление после ходьбы, работы, тренировки или обычного дня.</li>
+                    <li>Стабильнее дыхание, меньше ощущение сжатия, внутреннего напряжения и тяжести.</li>
+                    <li>Более предсказуемое состояние в течение дня без резких провалов.</li>
+                  </ul>
+                </div>
+                <div class="card">
+                  <h3>Если эффект частичный</h3>
+                  <p>Сохраняем базовые рабочие меры, не отменяем их слишком рано и добавляем следующий контур только после оценки того, что уже реально улучшилось, а что продолжает удерживать перегрузку.</p>
+                  <ul class="mini-list">
+                    <li>Если улучшились сон и ясность, но остаётся тяжесть — смотреть дренаж и механику.</li>
+                    <li>Если уменьшилась тревожность, но остаются провалы энергии — усиливать метаболический блок.</li>
+                    <li>Если стало легче телу, но когнитивная перегрузка сохраняется — искать недооценённый воспалительный драйвер.</li>
+                  </ul>
+                </div>
+                <div class="card">
+                  <h3>Если динамики нет</h3>
+                  <p>Пересобираем гипотезу и задаём себе клинические вопросы, а не просто добавляем новые вмешательства.</p>
+                  <ul class="mini-list">
+                    <li>Правильно ли выбран ведущий контур?</li>
+                    <li>Есть ли пропущенный красный флаг или иной доминирующий процесс?</li>
+                    <li>Не перегрузили ли пациента количеством шагов?</li>
+                    <li>Была ли достаточная длительность и соблюдение базовой коррекции?</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Клиническая переоценка по доменам</h3>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Домен</th>
+                        <th>Что спросить / увидеть</th>
+                        <th>Что это значит</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Когнитивный</td>
+                        <td>Легче ли думать, читать, держать фокус, переносить экранную нагрузку</td>
+                        <td>Снижается ли когнитивная цена нагрузки</td>
+                      </tr>
+                      <tr>
+                        <td>Энергетический</td>
+                        <td>Меньше ли дневных провалов, быстрее ли восстановление после обычных дел</td>
+                        <td>Восстанавливается ли метаболический резерв</td>
+                      </tr>
+                      <tr>
+                        <td>Нейровегетативный</td>
+                        <td>Как меняется тревожность, чувствительность, переносимость стимулов</td>
+                        <td>Расширяется ли адаптационное окно</td>
+                      </tr>
+                      <tr>
+                        <td>Механика / дыхание</td>
+                        <td>Свободнее ли шея, грудная клетка, дыхание, ходьба</td>
+                        <td>Снижается ли постоянный механический триггер</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="step" open>
+            <summary>
+              <div class="step-index gold">7</div>
+              <div class="step-head">
+                <h2>Углубление только после базы</h2>
+                <p>Анализы и более точечные вмешательства подключаются после стабилизации базовых звеньев.</p>
+              </div>
+              <div class="toggle">+</div>
+            </summary>
+            <div class="step-body">
+              <div class="grid-3">
+                <div class="card">
+                  <h3>Когда действительно нужно углубляться</h3>
+                  <p>Нет динамики, есть клинические основания, сохраняется несоответствие между жалобами и ответом на базовую коррекцию, либо клиническая картина сразу указывает на уровень, который базой не объясняется.</p>
+                </div>
+                <div class="card">
+                  <h3>Что может стать приоритетом</h3>
+                  <p>Кишечник и барьерные функции, гормональные факторы, токсическая нагрузка, более точная метаболическая оценка, дренажные и сосудистые ограничения — если это поддержано осмотром и динамикой.</p>
+                </div>
+                <div class="card">
+                  <h3>Правило безопасности</h3>
+                  <p>Не назначать расширенную диагностику автоматически: сначала сформулировать клинический вопрос, на который она должна ответить, и понять, изменит ли ответ тактику.</p>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Нужны ли анализы?</h3>
+                <div class="decision-row" data-decision="labs">
+                  <button class="decision-pill yes" type="button" data-target="labs-yes">Да, нужны</button>
+                  <button class="decision-pill no" type="button" data-target="labs-no">Пока нет</button>
+                </div>
+                <div class="decision-output" id="labs-yes">
+                  Анализы подключаются, если есть клинический вопрос: что удерживает отсутствие динамики, какой контур требует уточнения, есть ли признаки дефицита, воспалительного, гормонального, токсического или барьерного нарушения. Исследование должно менять решение врача, а не просто расширять список данных.
+                </div>
+                <div class="decision-output" id="labs-no">
+                  Если базовая логика ещё не пройдена, динамика только начала формироваться или ведущий контур клинически очевиден, анализы можно отложить и сначала оценить ответ системы на первичную коррекцию.
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Клинические вопросы перед углублением</h3>
+                <ul class="mini-list">
+                  <li>Какой именно ответ нужен от дополнительной диагностики?</li>
+                  <li>Изменит ли он маршрут ведения пациента в ближайшие 2–4 недели?</li>
+                  <li>Не является ли отсутствие результата следствием неверного приоритета, а не дефицита обследования?</li>
+                  <li>Насколько пациент вообще способен сейчас выдержать более сложный протокол?</li>
+                </ul>
+              </div>
+            </div>
+          </details>
+
+          <details class="step" open>
+            <summary>
+              <div class="step-index gold">8</div>
+              <div class="step-head">
+                <h2>Шкала приоритетов: что делаем сначала</h2>
+                <p>Фиксируем последовательность действий, чтобы не перегружать ни систему, ни врача.</p>
+              </div>
+              <div class="toggle">+</div>
+            </summary>
+            <div class="step-body">
+              <div class="grid-2">
+                <div class="card">
+                  <h3>Первый визит</h3>
+                  <ul class="mini-list">
+                    <li>Исключаем красные флаги и ситуации, требующие неотложной помощи.</li>
+                    <li>Оцениваем паттерн жалоб и предполагаемый ведущий контур.</li>
+                    <li>Проводим базовый осмотр: ось тела, дыхание, ВНС, ключевые элементы анамнеза.</li>
+                    <li>Начинаем мягкую базовую коррекцию: сон, ритмы, дыхание, минимальная механика, питание.</li>
+                    <li>Не расширяем лабораторную диагностику без чёткой клинической гипотезы.</li>
+                  </ul>
+                </div>
+                <div class="card">
+                  <h3>После первой динамики (2–4 недели)</h3>
+                  <ul class="mini-list">
+                    <li>Оцениваем ответ на базу: где стало лучше, а что продолжает «застревать».</li>
+                    <li>Уточняем ведущий контур и слабые звенья по реальной динамике.</li>
+                    <li>Принимаем решение:
+                      – где достаточно усиливать базу;
+                      – где действительно нужны точечные анализы;
+                      – где есть смысл углублять коррекцию (барьер, дефициты, гормоны, дренаж, инфекции и т.д.).
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <p style="margin-top:10px;font-size:.9rem;color:var(--muted);">
+                Сначала — то, что даёт системе опору. Потом — то, что уточняет и углубляет гипотезу.
+              </p>
+            </div>
+          </details>
+
+          <details class="step" open>
+            <summary>
+              <div class="step-index brown">9</div>
+              <div class="step-head">
+                <h2>Частые ошибки и рабочие принципы</h2>
+                <p>Финальная рамка, чтобы алгоритм оставался клиническим, а не превращался в список всего сразу.</p>
+              </div>
+              <div class="toggle">+</div>
+            </summary>
+            <div class="step-body">
+              <div class="grid-2">
+                <div class="card">
+                  <h3>Частые клинические ошибки</h3>
+                  <ul class="mini-list">
+                    <li>Попытка корректировать все звенья одновременно без выбора ведущего входа.</li>
+                    <li>Слишком ранний уход в анализы и нутрицевтики без проверки базовой динамики.</li>
+                    <li>Фокус только на симптоме без модели причинной цепочки и без оценки поддерживающих факторов.</li>
+                    <li>Недооценка механики, дыхания, ритмов и общей регуляции как постоянных триггеров.</li>
+                    <li>Подмена пересмотра гипотезы постепенным наращиванием хаотичных назначений.</li>
+                    <li>Игнорирование переносимости пациента и адаптационного окна при построении тактики.</li>
+                  </ul>
+                </div>
+                <div class="card">
+                  <h3>Формулировка клинической цели</h3>
+                  <p>Не «убрать отдельный симптом любой ценой», а восстановить условия, при которых система снова может поддерживать нормальную адаптацию, сон, переносимость нагрузки и ясность когнитивной функции.</p>
+                  <ul class="mini-list">
+                    <li>Сначала создать условия, затем углублять тактику.</li>
+                    <li>Смотреть не только жалобы, но и функциональную цену обычной жизни.</li>
+                    <li>Оценивать, что реально изменилось в системе, а не только эмоцию пациента в день приёма.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Мини‑чек‑лист перед завершением визита</h3>
+                <div class="grid-3">
+                  <div class="card">
+                    <h4>Гипотеза</h4>
+                    <p>Ясно ли сформулирован ведущий контур и почему именно он выбран первым?</p>
+                  </div>
+                  <div class="card">
+                    <h4>Тактика</h4>
+                    <p>Понимает ли пациент, какие 2–3 шага он делает сейчас и зачем они нужны?</p>
+                  </div>
+                  <div class="card">
+                    <h4>Контроль</h4>
+                    <p>Заданы ли критерии переоценки и сроки, по которым врач поймёт, работает ли маршрут?</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="principles">
+                <div class="principle">
+                  <div class="icon">◌</div>
+                  <strong>Оценка</strong><br>
+                  <span>Смотреть систему, а не только список жалоб</span>
+                </div>
+                <div class="principle">
+                  <div class="icon">↺</div>
+                  <strong>Переоценка</strong><br>
+                  <span>Сравнивать динамику через заданный интервал</span>
+                </div>
+                <div class="principle">
+                  <div class="icon">⌘</div>
+                  <strong>Приоритет</strong><br>
+                  <span>Выбирать 1–2 ведущих контура</span>
+                </div>
+                <div class="principle">
+                  <div class="icon">✧</div>
+                  <strong>Адаптация</strong><br>
+                  <span>Строить восстановление по переносимости пациента</span>
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const themeBtn = document.getElementById('themeBtn');
+    const expandBtn = document.getElementById('expandBtn');
+    const collapseBtn = document.getElementById('collapseBtn');
+    const stepsWrap = document.getElementById('steps');
+    const detailsList = [...document.querySelectorAll('details.step')];
+
+    let currentTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    root.setAttribute('data-theme', currentTheme);
+
+    themeBtn.addEventListener('click', () => {
+      currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', currentTheme);
+    });
+
+    expandBtn.addEventListener('click', () => {
+      detailsList.forEach(item => item.open = true);
+      stepsWrap.classList.remove('hidden-all');
+    });
+
+    collapseBtn.addEventListener('click', () => {
+      detailsList.forEach((item, index) => item.open = index === 0);
+      stepsWrap.classList.add('hidden-all');
+    });
+
+    document.querySelectorAll('[data-decision] .decision-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const wrap = btn.closest('[data-decision]');
+        const ids = [...wrap.querySelectorAll('.decision-pill')].map(x => x.dataset.target);
+        ids.forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.remove('active');
+        });
+        const target = document.getElementById(btn.dataset.target);
+        if (target) target.classList.add('active');
+      });
+    });
+
+    const contourTabs = [...document.querySelectorAll('.contour-tab')];
+    const contourPanels = [...document.querySelectorAll('.contour-panel')];
+    contourTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        contourTabs.forEach(t => t.classList.remove('active'));
+        contourPanels.forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        const panel = document.getElementById(tab.dataset.panel);
+        if (panel) panel.classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>
